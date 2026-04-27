@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Meal Tracker</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f8fb;
+        --panel: #ffffff;
+        --text: #1d1e22;
+        --muted: #6a6d75;
+        --primary: #2b7cff;
+        --border: #e3e8f2;
+        --danger: #d64545;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 28px;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 20px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 16px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      h2 {
+        margin: 0 0 10px;
+        font-size: 18px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      input,
+      select,
+      button {
+        height: 38px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0 10px;
+        font-size: 14px;
+      }
+      input,
+      select {
+        background: #fff;
+      }
+      button {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+        cursor: pointer;
+      }
+      button.secondary {
+        background: #fff;
+        color: var(--text);
+      }
+      .meal-block {
+        margin-top: 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .meal-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        background: #f8faff;
+        border-bottom: 1px solid var(--border);
+        font-weight: 600;
+      }
+      .meal-items {
+        padding: 8px 12px;
+      }
+      .item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 7px 0;
+        border-bottom: 1px dashed var(--border);
+      }
+      .item:last-child {
+        border-bottom: none;
+      }
+      .item button {
+        background: #fff;
+        color: var(--danger);
+        border-color: #f1b2b2;
+        height: 30px;
+      }
+      .totals {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(120px, 1fr));
+        gap: 8px;
+      }
+      .card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        background: #fff;
+      }
+      .card .label {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .card .value {
+        margin-top: 5px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--border);
+        padding: 8px 6px;
+        text-align: left;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .totals {
+          grid-template-columns: repeat(2, minmax(120px, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>식사 기록 앱</h1>
+      <p class="sub">기본 3끼 + 추가 끼니 무제한 기록 / 자동 칼로리 추정 / 일간·주간·월간 통계</p>
+
+      <div class="grid">
+        <section class="panel">
+          <h2>오늘 기록</h2>
+          <div class="row" style="margin-bottom: 10px">
+            <input id="dateInput" type="date" />
+            <button id="addMealBtn" class="secondary" type="button">+ 추가 끼니</button>
+            <button id="resetDayBtn" class="secondary" type="button">선택 날짜 초기화</button>
+          </div>
+          <form id="foodForm">
+            <div class="row">
+              <select id="mealSelect" required></select>
+              <input id="foodNameInput" type="text" placeholder="음식명 (예: 김밥 1줄)" required />
+              <input id="gramsInput" type="number" min="1" placeholder="그램(g, 선택)" />
+              <input id="manualKcalInput" type="number" min="1" placeholder="직접 칼로리(선택)" />
+              <button type="submit">기록 추가</button>
+            </div>
+          </form>
+          <p class="hint" id="estimateHint">음식명을 기준으로 칼로리 자동 추정됩니다.</p>
+
+          <div id="mealsContainer"></div>
+        </section>
+
+        <section class="panel">
+          <h2>칼로리 요약</h2>
+          <div class="totals">
+            <div class="card">
+              <div class="label">아침</div>
+              <div class="value" id="sumBreakfast">0</div>
+            </div>
+            <div class="card">
+              <div class="label">점심</div>
+              <div class="value" id="sumLunch">0</div>
+            </div>
+            <div class="card">
+              <div class="label">저녁</div>
+              <div class="value" id="sumDinner">0</div>
+            </div>
+            <div class="card">
+              <div class="label">하루 총합</div>
+              <div class="value" id="sumDay">0</div>
+            </div>
+          </div>
+
+          <h2 style="margin-top: 18px">주간 통계 (최근 7일)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>날짜</th>
+                <th>총 칼로리</th>
+              </tr>
+            </thead>
+            <tbody id="weeklyBody"></tbody>
+          </table>
+
+          <h2 style="margin-top: 18px">월간 통계 (최근 30일)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>날짜</th>
+                <th>총 칼로리</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyBody"></tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      const STORAGE_KEY = "meal-tracker-v1";
+      const baseMeals = ["아침", "점심", "저녁"];
+      const kcalDict = {
+        "밥": 150,
+        "공기밥": 300,
+        "현미밥": 280,
+        "닭가슴살": 165,
+        "계란": 78,
+        "바나나": 105,
+        "사과": 95,
+        "김밥": 350,
+        "라면": 500,
+        "샐러드": 180,
+        "샌드위치": 320,
+        "우유": 130,
+        "요거트": 120,
+        "고구마": 130,
+        "떡볶이": 450,
+        "치킨": 550,
+        "피자": 700,
+        "햄버거": 550,
+        "커피": 5,
+        "아메리카노": 10,
+        "카페라떼": 180,
+        "빵": 250,
+        "초콜릿": 230,
+        "과자": 210
+      };
+
+      const dateInput = document.getElementById("dateInput");
+      const mealSelect = document.getElementById("mealSelect");
+      const foodForm = document.getElementById("foodForm");
+      const foodNameInput = document.getElementById("foodNameInput");
+      const gramsInput = document.getElementById("gramsInput");
+      const manualKcalInput = document.getElementById("manualKcalInput");
+      const mealsContainer = document.getElementById("mealsContainer");
+      const addMealBtn = document.getElementById("addMealBtn");
+      const resetDayBtn = document.getElementById("resetDayBtn");
+      const estimateHint = document.getElementById("estimateHint");
+
+      const sumBreakfast = document.getElementById("sumBreakfast");
+      const sumLunch = document.getElementById("sumLunch");
+      const sumDinner = document.getElementById("sumDinner");
+      const sumDay = document.getElementById("sumDay");
+      const weeklyBody = document.getElementById("weeklyBody");
+      const monthlyBody = document.getElementById("monthlyBody");
+
+      const state = loadState();
+
+      function todayStr() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { dataByDate: {} };
+          const parsed = JSON.parse(raw);
+          return parsed && parsed.dataByDate ? parsed : { dataByDate: {} };
+        } catch {
+          return { dataByDate: {} };
+        }
+      }
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function ensureDay(dateKey) {
+        if (!state.dataByDate[dateKey]) {
+          state.dataByDate[dateKey] = {
+            meals: baseMeals.map((name) => ({ id: crypto.randomUUID(), name, items: [] }))
+          };
+          return;
+        }
+        const existingNames = state.dataByDate[dateKey].meals.map((m) => m.name);
+        for (const m of baseMeals) {
+          if (!existingNames.includes(m)) {
+            state.dataByDate[dateKey].meals.unshift({ id: crypto.randomUUID(), name: m, items: [] });
+          }
+        }
+      }
+
+      function getSelectedDateData() {
+        const key = dateInput.value;
+        ensureDay(key);
+        return state.dataByDate[key];
+      }
+
+      function estimateCalories(foodName, grams) {
+        const lower = foodName.trim().toLowerCase();
+        let matched = null;
+        for (const key of Object.keys(kcalDict)) {
+          if (lower.includes(key.toLowerCase())) {
+            matched = kcalDict[key];
+            break;
+          }
+        }
+        const base = matched || 180;
+        if (!grams || Number.isNaN(grams)) {
+          return Math.round(base);
+        }
+        return Math.max(1, Math.round((base / 100) * grams));
+      }
+
+      function fmt(kcal) {
+        return `${Math.round(kcal).toLocaleString()} kcal`;
+      }
+
+      function mealTotal(meal) {
+        return meal.items.reduce((sum, item) => sum + item.kcal, 0);
+      }
+
+      function dayTotal(dayData) {
+        return dayData.meals.reduce((sum, meal) => sum + mealTotal(meal), 0);
+      }
+
+      function fillMealOptions() {
+        const dayData = getSelectedDateData();
+        mealSelect.innerHTML = dayData.meals
+          .map((meal) => `<option value="${meal.id}">${meal.name}</option>`)
+          .join("");
+      }
+
+      function renderMeals() {
+        const dayData = getSelectedDateData();
+        mealsContainer.innerHTML = "";
+
+        for (const meal of dayData.meals) {
+          const block = document.createElement("div");
+          block.className = "meal-block";
+
+          const total = mealTotal(meal);
+          block.innerHTML = `
+            <div class="meal-head">
+              <span>${meal.name}</span>
+              <span>${fmt(total)}</span>
+            </div>
+            <div class="meal-items">
+              ${
+                meal.items.length
+                  ? meal.items
+                      .map(
+                        (item) => `
+                        <div class="item" data-item-id="${item.id}" data-meal-id="${meal.id}">
+                          <div>
+                            <div>${item.foodName}</div>
+                            <div class="hint">${item.grams ? `${item.grams}g / ` : ""}${item.auto ? "자동 추정" : "직접 입력"}</div>
+                          </div>
+                          <div class="row">
+                            <strong>${fmt(item.kcal)}</strong>
+                            <button type="button" class="deleteItemBtn">삭제</button>
+                          </div>
+                        </div>
+                      `
+                      )
+                      .join("")
+                  : `<div class="hint">아직 기록이 없습니다.</div>`
+              }
+            </div>
+          `;
+          mealsContainer.appendChild(block);
+        }
+      }
+
+      function renderTotals() {
+        const dayData = getSelectedDateData();
+        const breakfast = dayData.meals.find((m) => m.name === "아침");
+        const lunch = dayData.meals.find((m) => m.name === "점심");
+        const dinner = dayData.meals.find((m) => m.name === "저녁");
+        sumBreakfast.textContent = breakfast ? mealTotal(breakfast).toLocaleString() : "0";
+        sumLunch.textContent = lunch ? mealTotal(lunch).toLocaleString() : "0";
+        sumDinner.textContent = dinner ? mealTotal(dinner).toLocaleString() : "0";
+        sumDay.textContent = dayTotal(dayData).toLocaleString();
+      }
+
+      function renderStatsTable(days, targetBody) {
+        const selected = new Date(dateInput.value);
+        const rows = [];
+
+        for (let i = days - 1; i >= 0; i--) {
+          const d = new Date(selected);
+          d.setDate(selected.getDate() - i);
+          const key = d.toISOString().slice(0, 10);
+          const data = state.dataByDate[key];
+          const total = data ? dayTotal(data) : 0;
+          rows.push(`<tr><td>${key}</td><td>${fmt(total)}</td></tr>`);
+        }
+        targetBody.innerHTML = rows.join("");
+      }
+
+      function renderAll() {
+        ensureDay(dateInput.value);
+        fillMealOptions();
+        renderMeals();
+        renderTotals();
+        renderStatsTable(7, weeklyBody);
+        renderStatsTable(30, monthlyBody);
+        saveState();
+      }
+
+      addMealBtn.addEventListener("click", () => {
+        const dayData = getSelectedDateData();
+        const idx = dayData.meals.filter((m) => m.name.startsWith("추가")).length + 1;
+        dayData.meals.push({ id: crypto.randomUUID(), name: `추가 ${idx}`, items: [] });
+        renderAll();
+      });
+
+      resetDayBtn.addEventListener("click", () => {
+        if (!confirm("선택 날짜의 기록을 모두 삭제할까요?")) return;
+        state.dataByDate[dateInput.value] = {
+          meals: baseMeals.map((name) => ({ id: crypto.randomUUID(), name, items: [] }))
+        };
+        renderAll();
+      });
+
+      foodForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const dayData = getSelectedDateData();
+        const meal = dayData.meals.find((m) => m.id === mealSelect.value);
+        if (!meal) return;
+
+        const foodName = foodNameInput.value.trim();
+        if (!foodName) return;
+
+        const grams = gramsInput.value ? Number(gramsInput.value) : null;
+        const manualKcal = manualKcalInput.value ? Number(manualKcalInput.value) : null;
+        const autoKcal = estimateCalories(foodName, grams);
+        const kcal = manualKcal || autoKcal;
+
+        meal.items.push({
+          id: crypto.randomUUID(),
+          foodName,
+          grams,
+          kcal,
+          auto: !manualKcal
+        });
+
+        estimateHint.textContent = manualKcal
+          ? `직접 입력 칼로리(${manualKcal} kcal)로 저장했습니다.`
+          : `"${foodName}"은(는) ${autoKcal} kcal로 자동 추정했습니다.`;
+
+        foodForm.reset();
+        fillMealOptions();
+        renderAll();
+      });
+
+      mealsContainer.addEventListener("click", (e) => {
+        const btn = e.target.closest(".deleteItemBtn");
+        if (!btn) return;
+        const itemEl = e.target.closest(".item");
+        if (!itemEl) return;
+        const mealId = itemEl.dataset.mealId;
+        const itemId = itemEl.dataset.itemId;
+        const dayData = getSelectedDateData();
+        const meal = dayData.meals.find((m) => m.id === mealId);
+        if (!meal) return;
+        meal.items = meal.items.filter((item) => item.id !== itemId);
+        renderAll();
+      });
+
+      dateInput.value = todayStr();
+      renderAll();
+    </script>
+  </body>
+</html>
